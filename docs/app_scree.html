@@ -1,0 +1,3080 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connectéo — Application</title>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.20/leaflet-maplibre-gl.js"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'DM Sans', system-ui, sans-serif;
+    background: #0a0a0d;
+    color: #f5f1e8;
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  .phone-frame {
+    width: 390px;
+    height: 844px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 40px;
+    box-shadow: 0 25px 80px rgba(0, 0, 0, .6);
+    background: #0a0a0d;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bg-image {
+    position: absolute;
+    inset: 0;
+    background: url('back.jpg') center/cover no-repeat;
+    z-index: 0;
+  }
+
+  .views {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .view {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 100px;
+  }
+
+  .view.active { display: flex; }
+
+  .view.map-view,
+  .view.admin-view {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .view::-webkit-scrollbar { width: 4px; }
+  .view::-webkit-scrollbar-track { background: transparent; }
+  .view::-webkit-scrollbar-thumb {
+    background: rgba(231, 223, 201, .2);
+    border-radius: 2px;
+  }
+
+  /* ─────────── STATUS BAR ─────────── */
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 28px 6px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    flex-shrink: 0;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .9);
+    position: relative;
+    z-index: 5;
+  }
+
+  .status-bar-right { display: flex; align-items: center; gap: 6px; }
+
+  /* ─────────── TOP BAR ─────────── */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 20px 0;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 5;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(20, 20, 22, .75);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(231, 223, 201, .22);
+    border-radius: 999px;
+    padding: 6px 14px;
+    color: #e7dfc9;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .4);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    background: #d6c98f;
+    border-radius: 50%;
+    box-shadow: 0 0 10px rgba(214, 201, 143, .8);
+  }
+
+  .account-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(20, 20, 22, .75);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(231, 223, 201, .22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all .3s;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .4);
+  }
+
+  .account-btn:hover { background: rgba(20, 20, 22, .9); }
+  .account-btn svg { width: 20px; height: 20px; color: #e7dfc9; }
+
+  /* ─────────── BOTTOM NAV ─────────── */
+  .bottom-nav {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 100;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    padding: 10px 8px;
+    background: rgba(20, 20, 22, .92);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(231, 223, 201, .12);
+    border-radius: 22px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .6);
+  }
+
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    transition: all .3s;
+    padding: 6px 6px;
+    border-radius: 14px;
+    min-width: 48px;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-family: inherit;
+  }
+
+  .nav-item.active { background: rgba(214, 201, 143, .18); }
+  .nav-item svg { width: 20px; height: 20px; color: rgba(255, 255, 255, .55); transition: color .3s; stroke: currentColor; fill: none; }
+  .nav-item.active svg { color: #e7dfc9; }
+  .nav-item span { font-size: 9px; color: rgba(255, 255, 255, .5); font-weight: 500; transition: color .3s; }
+  .nav-item.active span { color: #e7dfc9; font-weight: 600; }
+  .nav-item:hover svg { color: #e7dfc9; }
+  .nav-item:hover span { color: rgba(255, 255, 255, .75); }
+
+  .nav-item.urgence svg { color: rgba(255, 100, 100, .85); }
+  .nav-item.urgence span { color: rgba(255, 100, 100, .75); }
+  .nav-item.urgence.active { background: rgba(255, 100, 100, .18); }
+  .nav-item.urgence.active svg { color: #ff9999; }
+  .nav-item.urgence.active span { color: #ff9999; }
+
+  /* Onglet Admin — caché par défaut, visible seulement après login admin */
+  .nav-item.admin-tab { display: none; }
+  .nav-item.admin-tab.visible { display: flex; }
+  .nav-item.admin-tab svg { color: rgba(125, 216, 125, .85); }
+  .nav-item.admin-tab span { color: rgba(125, 216, 125, .75); }
+  .nav-item.admin-tab.active { background: rgba(125, 216, 125, .18); }
+  .nav-item.admin-tab.active svg { color: #7dd87d; }
+  .nav-item.admin-tab.active span { color: #7dd87d; }
+
+  /* ─────────── VUE : ACCUEIL ─────────── */
+  .home-hero {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 0 32px;
+    text-align: center;
+    margin-top: -30px;
+  }
+
+  .hero-greeting {
+    font-size: 12px;
+    color: #d6c98f;
+    font-weight: 700;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, .95);
+  }
+
+  .hero-title {
+    font-family: 'Manrope', sans-serif;
+    font-size: 38px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.1;
+    letter-spacing: -.04em;
+    margin-bottom: 8px;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .95), 0 4px 24px rgba(0, 0, 0, .8);
+  }
+
+  .hero-subtitle {
+    font-size: 14px;
+    color: rgba(255, 255, 255, .9);
+    margin-bottom: 36px;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, .95);
+  }
+
+  .search-wrapper { width: 100%; max-width: 340px; }
+
+  .search-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 7px 6px 20px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 12px;
+    background: rgba(20, 20, 22, .85);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 12px 45px rgba(0, 0, 0, .6);
+    transition: border-color .25s ease, background .25s ease;
+  }
+
+  .search-bar:focus-within {
+    border-color: rgba(231, 223, 201, .55);
+    background: rgba(20, 20, 22, .95);
+  }
+
+  .search-bar svg { flex: none; color: rgba(255, 255, 255, .65); }
+
+  .search-bar input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #fff;
+    font: 500 .9rem 'DM Sans', sans-serif;
+  }
+
+  .search-bar input::placeholder { color: rgba(255, 255, 255, .55); }
+
+  .search-bar button {
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 18px;
+    background: #e7dfc9;
+    color: #111114;
+    font: 700 .82rem 'DM Sans', sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform .2s ease, background .2s ease;
+  }
+
+  .search-bar button:hover {
+    transform: translateY(-1px);
+    background: #fff8e7;
+  }
+
+  /* ─────────── VUE : MAP ─────────── */
+  .map-view #map {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+
+  .map-view::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 400;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(10, 10, 12, .2) 0%, transparent 42%, transparent 100%),
+      linear-gradient(0deg, rgba(10, 10, 12, .3) 0%, transparent 45%);
+  }
+
+  .map-overlay-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 500;
+    padding: 14px 20px 0;
+    pointer-events: none;
+  }
+
+  .map-overlay-bar > * { pointer-events: auto; }
+
+  .map-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 6px 6px 18px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 12px;
+    background: rgba(20, 20, 22, .85);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, .6);
+    transition: border-color .25s ease, background .25s ease;
+    margin-top: 40px;
+  }
+
+  .map-search:focus-within {
+    border-color: rgba(231, 223, 201, .55);
+    background: rgba(20, 20, 22, .95);
+  }
+
+  .map-search svg { flex: none; color: rgba(255, 255, 255, .6); }
+
+  .map-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #fff;
+    font: 500 .88rem 'DM Sans', sans-serif;
+    padding: 8px 0;
+  }
+
+  .map-search input::placeholder { color: rgba(255, 255, 255, .5); }
+
+  .map-search button {
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 16px;
+    background: #e7dfc9;
+    color: #111114;
+    font: 700 .78rem 'DM Sans', sans-serif;
+    cursor: pointer;
+  }
+
+  .locate-btn {
+    position: absolute;
+    right: 20px;
+    bottom: 290px;
+    z-index: 500;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(20, 20, 22, .85);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(231, 223, 201, .3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .6);
+    transition: all .25s ease;
+  }
+
+  .locate-btn:hover { transform: translateY(-2px); }
+  .locate-btn svg { width: 22px; height: 22px; color: #e7dfc9; }
+
+  .bottom-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 90px;
+    z-index: 500;
+    background: rgba(20, 20, 22, .96);
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    border-radius: 24px 24px 0 0;
+    border-top: 1px solid rgba(231, 223, 201, .15);
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, .6);
+    display: flex;
+    flex-direction: column;
+    transition: height .35s cubic-bezier(.65, 0, .25, 1);
+    overflow: hidden;
+    height: 200px;
+  }
+
+  .bottom-sheet.expanded { height: 55%; }
+
+  .sheet-handle {
+    width: 40px;
+    height: 4px;
+    background: rgba(231, 223, 201, .35);
+    border-radius: 2px;
+    margin: 10px auto 6px;
+    flex-shrink: 0;
+    cursor: grab;
+  }
+
+  .sheet-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 20px 20px;
+  }
+
+  .sheet-content::-webkit-scrollbar { width: 4px; }
+  .sheet-content::-webkit-scrollbar-thumb {
+    background: rgba(231, 223, 201, .2);
+    border-radius: 2px;
+  }
+
+  .sheet-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 14px;
+    gap: 12px;
+  }
+
+  .sheet-header-text { flex: 1; min-width: 0; }
+
+  .sheet-eyebrow {
+    font-size: .65rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: rgba(214, 201, 143, .9);
+    margin-bottom: 4px;
+  }
+
+  .sheet-title {
+    font-family: 'Manrope', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sheet-subtitle {
+    font-size: .75rem;
+    color: rgba(255, 255, 255, .55);
+  }
+
+  .result-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .result-item {
+    background: rgba(255, 255, 255, .05);
+    border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 14px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: all .25s ease;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .result-item:hover,
+  .result-item.active {
+    background: rgba(255, 255, 255, .1);
+    border-color: rgba(231, 223, 201, .4);
+    transform: translateX(3px);
+  }
+
+  .result-item .pin {
+    width: 34px;
+    height: 34px;
+    background: rgba(214, 201, 143, .15);
+    border: 1px solid rgba(214, 201, 143, .35);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .result-item .pin svg { width: 16px; height: 16px; color: #d6c98f; stroke: #d6c98f; }
+
+  .result-item .info { flex: 1; min-width: 0; }
+  .result-item h3 {
+    font-family: 'Manrope', sans-serif;
+    font-size: .88rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .result-item .meta {
+    font-size: .72rem;
+    color: rgba(255, 255, 255, .55);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ─────────── VUE : MESSAGES ─────────── */
+  .section-padding { padding: 16px 20px 0; flex-shrink: 0; }
+
+  .search-bar-simple {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 6px 6px 18px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 12px;
+    background: rgba(20, 20, 22, .75);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+  }
+
+  .search-bar-simple svg { flex: none; color: rgba(255, 255, 255, .55); }
+
+  .search-bar-simple input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #fff;
+    font: 500 .88rem 'DM Sans', sans-serif;
+    padding: 8px 0;
+  }
+
+  .search-bar-simple input::placeholder { color: rgba(255, 255, 255, .45); }
+
+  .filters {
+    display: flex;
+    gap: 8px;
+    padding: 14px 20px 12px;
+    flex-shrink: 0;
+  }
+
+  .filter-btn {
+    border: 1px solid rgba(231, 223, 201, .2);
+    border-radius: 999px;
+    padding: 8px 16px;
+    background: rgba(20, 20, 22, .6);
+    color: rgba(255, 255, 255, .75);
+    font: 600 .78rem 'DM Sans', sans-serif;
+    cursor: pointer;
+    transition: all .25s ease;
+    white-space: nowrap;
+  }
+
+  .filter-btn.active {
+    background: #e7dfc9;
+    color: #111114;
+    border-color: #e7dfc9;
+    font-weight: 700;
+  }
+
+  .messages-list {
+    flex: 1;
+    padding: 0 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .conversation {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: rgba(20, 20, 22, .78);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, .08);
+    cursor: pointer;
+    transition: all .25s ease;
+    flex-shrink: 0;
+  }
+
+  .conversation:hover {
+    background: rgba(20, 20, 22, .92);
+    border-color: rgba(231, 223, 201, .3);
+    transform: translateX(3px);
+  }
+
+  .conversation.unread {
+    background: rgba(20, 20, 22, .85);
+    border-color: rgba(214, 201, 143, .3);
+  }
+
+  .avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(214, 201, 143, .3), rgba(214, 201, 143, .1));
+    border: 1px solid rgba(214, 201, 143, .4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-family: 'Manrope', sans-serif;
+    font-size: .95rem;
+    font-weight: 700;
+    color: #d6c98f;
+    text-transform: uppercase;
+  }
+
+  .conv-content { flex: 1; min-width: 0; }
+
+  .conv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 3px;
+    gap: 8px;
+  }
+
+  .conv-name {
+    font-family: 'Manrope', sans-serif;
+    font-size: .92rem;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .conv-time {
+    font-size: .68rem;
+    color: rgba(255, 255, 255, .45);
+    flex-shrink: 0;
+    font-weight: 500;
+  }
+
+  .conv-preview {
+    font-size: .78rem;
+    color: rgba(255, 255, 255, .55);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .conversation.unread .conv-preview { color: rgba(255, 255, 255, .85); font-weight: 500; }
+
+  .unread-badge {
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 11px;
+    background: #d6c98f;
+    color: #111114;
+    font-size: .7rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .fab-new {
+    position: absolute;
+    right: 24px;
+    bottom: 100px;
+    z-index: 90;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #e7dfc9;
+    color: #111114;
+    border: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .6);
+    transition: all .25s ease;
+  }
+
+  .fab-new:hover { transform: translateY(-3px) scale(1.05); background: #fff8e7; }
+  .fab-new svg { width: 26px; height: 26px; stroke-width: 2.5; }
+
+  /* ─────────── CARTE URGENCE (dans messages) ─────────── */
+  .urgence-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(196, 30, 30, .22), rgba(196, 30, 30, .08));
+    border: 1px solid rgba(255, 100, 100, .35);
+    cursor: pointer;
+    transition: all .25s ease;
+    flex-shrink: 0;
+    margin-bottom: 6px;
+    box-shadow: 0 4px 20px rgba(196, 30, 30, .15);
+  }
+
+  .urgence-card:hover {
+    background: linear-gradient(135deg, rgba(196, 30, 30, .35), rgba(196, 30, 30, .15));
+    border-color: rgba(255, 100, 100, .6);
+    transform: translateX(3px);
+  }
+
+  .urgence-card .urgence-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #ff5252 0%, #c41e1e 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 0 0 6px rgba(255, 82, 82, .12);
+  }
+
+  .urgence-card .urgence-avatar svg {
+    width: 22px;
+    height: 22px;
+    stroke: #fff;
+    fill: none;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .urgence-card .conv-content { flex: 1; min-width: 0; }
+
+  .urgence-card .conv-name { color: #ff9999; }
+
+  .urgence-card .conv-preview { color: rgba(255, 150, 150, .75); }
+
+  .urgence-card .urgence-time {
+    font-size: .68rem;
+    color: rgba(255, 150, 150, .6);
+    flex-shrink: 0;
+    font-weight: 600;
+  }
+
+  .urgence-card .urgence-pulse {
+    width: 10px;
+    height: 10px;
+    background: #ff6464;
+    border-radius: 50%;
+    box-shadow: 0 0 10px rgba(255, 100, 100, .9);
+    animation: blinkRed 1.6s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes blinkRed {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: .25; }
+  }
+
+  /* ─────────── VUE : URGENCE (conservée pour le SOS modal) ─────────── */
+  .urgence-header {
+    padding: 22px 24px 0;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .urgence-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: rgba(255, 100, 100, .95);
+    margin-bottom: 12px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .9);
+  }
+
+  .urgence-eyebrow .dot {
+    width: 7px;
+    height: 7px;
+    background: #ff6464;
+    border-radius: 50%;
+    box-shadow: 0 0 12px rgba(255, 100, 100, .9);
+    animation: blinkRed 1.6s ease-in-out infinite;
+  }
+
+  .urgence-header h1 {
+    font-family: 'Manrope', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 6px;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .95), 0 4px 24px rgba(0, 0, 0, .8);
+  }
+
+  .urgence-header p {
+    font-size: .82rem;
+    color: rgba(255, 255, 255, .85);
+    line-height: 1.5;
+    max-width: 300px;
+    margin: 0 auto;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, .95);
+  }
+
+  .sos-zone {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    gap: 18px;
+  }
+
+  .sos-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sos-pulse {
+    position: absolute;
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 100, 100, .4);
+    pointer-events: none;
+  }
+
+  .sos-pulse.p1 { animation: sosPulse 2.4s ease-out infinite; }
+  .sos-pulse.p2 { animation: sosPulse 2.4s ease-out .8s infinite; }
+  .sos-pulse.p3 { animation: sosPulse 2.4s ease-out 1.6s infinite; }
+
+  @keyframes sosPulse {
+    0%   { transform: scale(.6); opacity: .8; }
+    100% { transform: scale(1.4); opacity: 0; }
+  }
+
+  .sos-btn {
+    position: relative;
+    z-index: 2;
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    border: 0;
+    cursor: pointer;
+    background: linear-gradient(145deg, #ff5252 0%, #c41e1e 100%);
+    color: #fff;
+    font-family: 'Manrope', sans-serif;
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: .05em;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    box-shadow:
+      0 20px 50px rgba(196, 30, 30, .5),
+      0 0 0 8px rgba(255, 82, 82, .12);
+    transition: transform .25s ease;
+  }
+
+  .sos-btn .label {
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .22em;
+    opacity: .9;
+    margin-top: -4px;
+  }
+
+  .sos-hint {
+    font-size: .78rem;
+    color: rgba(255, 255, 255, .85);
+    text-align: center;
+    max-width: 260px;
+    line-height: 1.5;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .95);
+  }
+
+  .sos-hint strong { color: #ff9999; font-weight: 600; }
+
+  .quick-actions {
+    display: flex;
+    gap: 10px;
+    padding: 0 20px 16px;
+    flex-shrink: 0;
+  }
+
+  .quick-btn {
+    flex: 1;
+    background: rgba(20, 20, 22, .78);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 16px;
+    padding: 14px 10px;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    transition: all .25s ease;
+    font-family: inherit;
+  }
+
+  .quick-btn:hover {
+    background: rgba(20, 20, 22, .95);
+    border-color: rgba(231, 223, 201, .3);
+    transform: translateY(-2px);
+  }
+
+  .quick-btn .icon-box {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: rgba(214, 201, 143, .15);
+    border: 1px solid rgba(214, 201, 143, .35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .quick-btn .icon-box svg { width: 18px; height: 18px; color: #d6c98f; stroke: #d6c98f; }
+
+  .quick-btn .label { font-size: .72rem; font-weight: 600; color: rgba(255, 255, 255, .95); }
+
+  /* ─────────── VUE : PARAMÈTRES ─────────── */
+  .settings-header {
+    padding: 20px 24px 8px;
+    flex-shrink: 0;
+  }
+
+  .settings-header h1 {
+    font-family: 'Manrope', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 4px;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .95), 0 4px 24px rgba(0, 0, 0, .8);
+  }
+
+  .settings-header p {
+    font-size: .8rem;
+    color: rgba(255, 255, 255, .85);
+    text-shadow: 0 2px 12px rgba(0, 0, 0, .95);
+  }
+
+  .settings-scroll {
+    flex: 1;
+    padding: 12px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .section-title {
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: rgba(214, 201, 143, .95);
+    margin-bottom: 10px;
+    padding-left: 4px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .9);
+  }
+
+  .section-group {
+    background: rgba(20, 20, 22, .78);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .settings-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: background .2s ease;
+    border-bottom: 1px solid rgba(255, 255, 255, .05);
+    background: transparent;
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    font-family: inherit;
+    width: 100%;
+    text-align: left;
+  }
+
+  .settings-item:last-child { border-bottom: none; }
+  .settings-item:hover { background: rgba(255, 255, 255, .05); }
+
+  .settings-item .icon-box {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(214, 201, 143, .15);
+    border: 1px solid rgba(214, 201, 143, .35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .settings-item .icon-box svg { width: 18px; height: 18px; color: #d6c98f; stroke: #d6c98f; }
+
+  .settings-item .info { flex: 1; min-width: 0; }
+
+  .settings-item h3 {
+    font-family: 'Manrope', sans-serif;
+    font-size: .88rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 2px;
+  }
+
+  .settings-item .meta {
+    font-size: .72rem;
+    color: rgba(255, 255, 255, .55);
+    line-height: 1.35;
+  }
+
+  .switch {
+    position: relative;
+    width: 46px;
+    height: 26px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+
+  .switch .slider {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, .15);
+    border: 1px solid rgba(255, 255, 255, .15);
+    border-radius: 999px;
+    transition: all .3s ease;
+  }
+
+  .switch .slider::before {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #fff;
+    border-radius: 50%;
+    transition: all .3s cubic-bezier(.65, 0, .25, 1.4);
+  }
+
+  .switch input:checked + .slider {
+    background: #d6c98f;
+    border-color: #d6c98f;
+  }
+
+  .switch input:checked + .slider::before {
+    left: calc(100% - 23px);
+    background: #111114;
+  }
+
+  .profile-card {
+    background: rgba(20, 20, 22, .78);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 16px;
+    padding: 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .profile-avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(214, 201, 143, .3), rgba(214, 201, 143, .1));
+    border: 1px solid rgba(214, 201, 143, .4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Manrope', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #d6c98f;
+    flex-shrink: 0;
+  }
+
+  .profile-info h3 {
+    font-family: 'Manrope', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 2px;
+  }
+
+  .profile-info .meta {
+    font-size: .75rem;
+    color: rgba(255, 255, 255, .55);
+  }
+
+  .access-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: background .2s ease;
+    border-bottom: 1px solid rgba(255, 255, 255, .05);
+  }
+
+  .access-item:last-child { border-bottom: none; }
+  .access-item:hover { background: rgba(255, 255, 255, .05); }
+
+  .access-item .check-box {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1.5px solid rgba(255, 255, 255, .25);
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all .2s ease;
+  }
+
+  .access-item.selected .check-box {
+    background: #d6c98f;
+    border-color: #d6c98f;
+  }
+
+  .access-item .check-box svg {
+    width: 13px;
+    height: 13px;
+    color: #111114;
+    stroke: #111114;
+    stroke-width: 3;
+    opacity: 0;
+    transition: opacity .2s ease;
+  }
+
+  .access-item.selected .check-box svg { opacity: 1; }
+
+  .access-item .info { flex: 1; min-width: 0; }
+
+  .access-item h3 {
+    font-family: 'Manrope', sans-serif;
+    font-size: .88rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 2px;
+  }
+
+  .access-item .meta {
+    font-size: .72rem;
+    color: rgba(255, 255, 255, .55);
+    line-height: 1.35;
+  }
+
+  .app-version {
+    text-align: center;
+    font-size: .7rem;
+    color: rgba(255, 255, 255, .4);
+    padding: 8px 0 4px;
+    letter-spacing: .04em;
+  }
+
+  /* ─────────── VUE : AUTH ─────────── */
+  .auth-view {
+    padding-bottom: 120px;
+  }
+
+  .auth-scene {
+    position: absolute;
+    inset: 0;
+    background-image: url('back.jpg');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: blur(14px) saturate(40%) brightness(.4);
+    -webkit-filter: blur(14px) saturate(40%) brightness(.4);
+    transform: scale(1.15);
+    z-index: 0;
+  }
+
+  .auth-view::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, rgba(10,10,12,.7) 0%, rgba(10,10,12,.85) 100%);
+  }
+
+  .auth-container {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 24px;
+  }
+
+  .auth-card {
+    width: 100%;
+    max-width: 340px;
+    background: rgba(20, 20, 22, .85);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid rgba(231, 223, 201, .18);
+    border-radius: 22px;
+    padding: 32px 24px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .7);
+  }
+
+  .auth-logo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .auth-logo-mark {
+    width: 56px;
+    height: 56px;
+    border: 1px solid rgba(238, 230, 208, .7);
+    border-radius: 50%;
+    position: relative;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .6));
+  }
+
+  .auth-logo-mark::before,
+  .auth-logo-mark::after {
+    content: "";
+    position: absolute;
+    border: 1px solid rgba(238, 230, 208, .8);
+    border-radius: 50%;
+  }
+  .auth-logo-mark::before { inset: 10px; }
+  .auth-logo-mark::after  { inset: 20px; }
+
+  .auth-logo-text {
+    font-family: 'Manrope', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -.03em;
+    color: #fff;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, .7);
+  }
+
+  .auth-title {
+    font-family: 'Manrope', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: -.03em;
+    color: #fff;
+    text-align: center;
+    margin-bottom: 4px;
+    text-shadow: 0 3px 20px rgba(0, 0, 0, .7);
+  }
+
+  .auth-subtitle {
+    font-size: .82rem;
+    color: rgba(255, 255, 255, .7);
+    text-align: center;
+    margin-bottom: 24px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .6);
+  }
+
+  .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .auth-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 14px;
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 11px;
+    transition: border-color .25s ease, background .25s ease;
+  }
+
+  .auth-field:focus-within {
+    border-color: rgba(231, 223, 201, .6);
+    background: rgba(255, 255, 255, .1);
+  }
+
+  .auth-field svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: rgba(255, 255, 255, .55);
+    stroke: rgba(255, 255, 255, .55);
+  }
+
+  .auth-field input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #fff;
+    font: 500 .88rem 'DM Sans', sans-serif;
+    padding: 12px 0;
+  }
+
+  .auth-field input::placeholder { color: rgba(255, 255, 255, .4); }
+
+  .auth-btn {
+    border: 0;
+    border-radius: 11px;
+    padding: 14px;
+    background: #e7dfc9;
+    color: #111114;
+    font: 700 .88rem 'DM Sans', sans-serif;
+    cursor: pointer;
+    transition: transform .2s ease, background .2s ease;
+    margin-top: 8px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .3);
+  }
+
+  .auth-btn:hover {
+    transform: translateY(-1px);
+    background: #fff8e7;
+  }
+
+  .auth-error {
+    color: #ff9999;
+    font-size: .78rem;
+    text-align: center;
+    margin-top: 10px;
+    display: none;
+  }
+
+  .auth-error.show { display: block; }
+
+  .auth-switch {
+    text-align: center;
+    font-size: .82rem;
+    color: rgba(255, 255, 255, .7);
+    margin-top: 18px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .6);
+  }
+
+  .auth-switch a {
+    color: #d6c98f;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .auth-switch a:hover { text-decoration: underline; }
+
+  /* ─────────── VUE : ADMIN ─────────── */
+  .admin-view {
+    padding: 0;
+    overflow: hidden;
+    background: #0a0a0d;
+  }
+
+  #adminMap {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+
+  #adminMap::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 400;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(7,13,10,.4) 0%, rgba(7,13,10,.1) 42%, rgba(7,13,10,.05) 100%),
+      linear-gradient(0deg, rgba(7,13,10,.4) 0%, transparent 45%);
+  }
+
+  .admin-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    background: transparent;
+    pointer-events: none;
+  }
+
+  .admin-header > * { pointer-events: auto; }
+
+  .admin-brand-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(10, 10, 12, .85);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid rgba(231, 223, 201, .15);
+    border-radius: 999px;
+    padding: 6px 14px 6px 8px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+  }
+
+  .admin-brand-pill .mini-mark {
+    width: 24px;
+    height: 24px;
+    border: 1px solid rgba(238, 230, 208, .85);
+    border-radius: 50%;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .admin-brand-pill .mini-mark::before,
+  .admin-brand-pill .mini-mark::after {
+    content: "";
+    position: absolute;
+    border: 1px solid rgba(238, 230, 208, .85);
+    border-radius: 50%;
+  }
+  .admin-brand-pill .mini-mark::before { inset: 5px; }
+  .admin-brand-pill .mini-mark::after  { inset: 9px; }
+
+  .admin-brand-pill .mini-name {
+    font-family: 'Manrope', sans-serif;
+    font-size: .92rem;
+    font-weight: 700;
+    letter-spacing: -.02em;
+    color: #fff;
+  }
+
+  .admin-brand-pill .mini-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(214, 201, 143, .18);
+    border: 1px solid rgba(214, 201, 143, .4);
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: .58rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #d6c98f;
+    margin-left: 2px;
+  }
+
+  .admin-brand-pill .mini-badge .dot {
+    width: 4px;
+    height: 4px;
+    background: #d6c98f;
+    border-radius: 50%;
+    box-shadow: 0 0 6px rgba(214, 201, 143, .8);
+    animation: blinkRed 1.6s ease-in-out infinite;
+  }
+
+  .admin-logout-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(10, 10, 12, .85);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid rgba(231, 223, 201, .15);
+    color: #e7dfc9;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+    transition: all .2s ease;
+    padding: 0;
+  }
+
+  .admin-logout-btn:hover {
+    background: rgba(255, 82, 82, .15);
+    border-color: rgba(255, 100, 100, .4);
+    color: #ff9999;
+  }
+
+  .admin-logout-btn svg {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .admin-dashboard {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 90px;
+    z-index: 900;
+    max-height: 55vh;
+    background: rgba(12, 20, 15, .92);
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    border-top: 1px solid rgba(231, 223, 201, .15);
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, .6);
+    display: flex;
+    flex-direction: column;
+    transition: max-height .35s cubic-bezier(.65, 0, .25, 1), height .35s cubic-bezier(.65, 0, .25, 1);
+    height: 200px;
+    overflow: hidden;
+  }
+
+  .admin-dashboard.expanded {
+    height: 65vh;
+    max-height: 65vh;
+  }
+
+  .admin-sheet-handle {
+    width: 40px;
+    height: 4px;
+    background: rgba(231, 223, 201, .35);
+    border-radius: 2px;
+    margin: 10px auto 6px;
+    flex-shrink: 0;
+    cursor: grab;
+  }
+
+  .admin-dashboard-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .admin-dashboard-content::-webkit-scrollbar { width: 4px; }
+  .admin-dashboard-content::-webkit-scrollbar-thumb {
+    background: rgba(231, 223, 201, .2);
+    border-radius: 2px;
+  }
+
+  .admin-kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .admin-kpi {
+    background: rgba(255, 255, 255, .05);
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+
+  .admin-kpi .label {
+    font-size: .62rem;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, .5);
+    margin-bottom: 4px;
+  }
+
+  .admin-kpi .value {
+    font-family: 'Manrope', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -.03em;
+    color: #fff;
+    line-height: 1;
+    margin-bottom: 3px;
+  }
+
+  .admin-kpi .value .unit {
+    font-size: .75rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, .5);
+    margin-left: 2px;
+  }
+
+  .admin-kpi .delta {
+    font-size: .62rem;
+    font-weight: 600;
+  }
+
+  .admin-kpi .delta.up { color: #7dd87d; }
+  .admin-kpi .delta.down { color: #ff9999; }
+
+  .admin-section-title {
+    font-family: 'Manrope', sans-serif;
+    font-size: .82rem;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: -.01em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    margin-bottom: 2px;
+  }
+
+  .admin-section-title svg { width: 14px; height: 14px; color: #d6c98f; stroke: #d6c98f; }
+
+  .admin-coverage-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .admin-coverage-row { display: flex; flex-direction: column; gap: 5px; }
+
+  .admin-coverage-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: .72rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, .8);
+  }
+
+  .admin-coverage-head .pct {
+    font-family: 'Manrope', sans-serif;
+    font-weight: 700;
+    color: #d6c98f;
+    font-size: .72rem;
+  }
+
+  .admin-coverage-bar {
+    height: 5px;
+    background: rgba(255, 255, 255, .08);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .admin-coverage-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #d6c98f 0%, #e7dfc9 100%);
+    border-radius: 3px;
+  }
+
+  .admin-coverage-bar-fill.warning {
+    background: linear-gradient(90deg, #ffb347 0%, #ffcc70 100%);
+  }
+
+  .admin-coverage-bar-fill.danger {
+    background: linear-gradient(90deg, #ff6464 0%, #ff9999 100%);
+  }
+
+  .admin-users-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .admin-user-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .03);
+    border: 1px solid rgba(255, 255, 255, .05);
+    cursor: pointer;
+    transition: all .2s ease;
+    flex-shrink: 0;
+  }
+
+  .admin-user-row:hover {
+    background: rgba(255, 255, 255, .08);
+    border-color: rgba(231, 223, 201, .25);
+    transform: translateX(3px);
+  }
+
+  .admin-user-row .u-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(214, 201, 143, .3), rgba(214, 201, 143, .1));
+    border: 1px solid rgba(214, 201, 143, .4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Manrope', sans-serif;
+    font-size: .68rem;
+    font-weight: 700;
+    color: #d6c98f;
+    flex-shrink: 0;
+  }
+
+  .admin-user-row .u-info { flex: 1; min-width: 0; }
+
+  .admin-user-row .u-name {
+    font-size: .78rem;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 1px;
+  }
+
+  .admin-user-row .u-meta {
+    font-size: .65rem;
+    color: rgba(255, 255, 255, .5);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .admin-user-row .u-status {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .admin-user-row .u-status.online { background: #7dd87d; box-shadow: 0 0 6px rgba(125,216,125,.6); }
+  .admin-user-row .u-status.warning { background: #ffb347; box-shadow: 0 0 6px rgba(255,179,71,.6); }
+  .admin-user-row .u-status.offline { background: #ff6464; box-shadow: 0 0 6px rgba(255,100,100,.6); }
+
+  .admin-alerts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .admin-alert-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255,82,82,.08);
+    border: 1px solid rgba(255,82,82,.25);
+  }
+
+  .admin-alert-row.warning {
+    background: rgba(255,179,71,.08);
+    border-color: rgba(255,179,71,.25);
+  }
+
+  .admin-alert-row .a-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: rgba(255,82,82,.2);
+    border: 1px solid rgba(255,82,82,.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .admin-alert-row.warning .a-icon {
+    background: rgba(255,179,71,.2);
+    border-color: rgba(255,179,71,.4);
+  }
+
+  .admin-alert-row .a-icon svg {
+    width: 12px;
+    height: 12px;
+    stroke: #ff9999;
+  }
+
+  .admin-alert-row.warning .a-icon svg { stroke: #ffcc70; }
+
+  .admin-alert-row .a-info { flex: 1; min-width: 0; }
+
+  .admin-alert-row .a-title {
+    font-size: .76rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 1px;
+  }
+
+  .admin-alert-row .a-meta {
+    font-size: .66rem;
+    color: rgba(255, 255, 255, .6);
+    line-height: 1.3;
+  }
+
+  /* Points utilisateur */
+  .user-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    background: #7dd87d;
+    box-shadow: 0 0 0 3px rgba(125,216,125,.3), 0 0 12px rgba(125,216,125,.8);
+    position: relative;
+    cursor: pointer;
+    animation: userPulse 2s ease-in-out infinite;
+  }
+
+  .user-dot.warning {
+    background: #ffb347;
+    box-shadow: 0 0 0 3px rgba(255,179,71,.3), 0 0 12px rgba(255,179,71,.8);
+  }
+
+  .user-dot.danger {
+    background: #ff6464;
+    box-shadow: 0 0 0 3px rgba(255,100,100,.3), 0 0 12px rgba(255,100,100,.8);
+  }
+
+  @keyframes userPulse {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(125,216,125,.3), 0 0 12px rgba(125,216,125,.8); }
+    50% { box-shadow: 0 0 0 8px rgba(125,216,125,0), 0 0 18px rgba(125,216,125,.6); }
+  }
+
+  /* Popup utilisateur */
+  .user-popup {
+    position: absolute;
+    z-index: 1500;
+    background: rgba(12,20,15,.96);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid rgba(231, 223, 201, .3);
+    border-radius: 14px;
+    padding: 14px 16px;
+    min-width: 240px;
+    max-width: 280px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .7);
+    opacity: 0;
+    transform: translate(-50%, -110%) scale(.9);
+    pointer-events: none;
+    transition: all .3s cubic-bezier(.65, 0, .25, 1.4);
+  }
+
+  .user-popup.show {
+    opacity: 1;
+    transform: translate(-50%, -110%) scale(1);
+    pointer-events: auto;
+  }
+
+  .user-popup::after {
+    content: '';
+    position: absolute;
+    bottom: -7px;
+    left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 12px;
+    height: 12px;
+    background: rgba(12,20,15,.96);
+    border-right: 1px solid rgba(231, 223, 201, .3);
+    border-bottom: 1px solid rgba(231, 223, 201, .3);
+  }
+
+  .user-popup .up-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+  }
+
+  .user-popup .up-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(214, 201, 143, .3), rgba(214, 201, 143, .1));
+    border: 1px solid rgba(214, 201, 143, .4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Manrope', sans-serif;
+    font-size: .82rem;
+    font-weight: 700;
+    color: #d6c98f;
+    flex-shrink: 0;
+  }
+
+  .user-popup .up-name {
+    font-family: 'Manrope', sans-serif;
+    font-size: .86rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 1px;
+  }
+
+  .user-popup .up-id {
+    font-size: .65rem;
+    color: rgba(255, 255, 255, .5);
+  }
+
+  .user-popup .up-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .user-popup .up-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: .72rem;
+  }
+
+  .user-popup .up-row .label { color: rgba(255, 255, 255, .5); }
+  .user-popup .up-row .value {
+    color: #fff;
+    font-weight: 600;
+    font-family: 'Manrope', sans-serif;
+  }
+  .user-popup .up-row .value.good { color: #7dd87d; }
+  .user-popup .up-row .value.warn { color: #ffb347; }
+  .user-popup .up-row .value.bad { color: #ff9999; }
+
+  /* Modale SOS */
+  .modal-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 300;
+    background: rgba(7, 7, 10, .92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .3s ease;
+  }
+
+  .modal-overlay.active { opacity: 1; pointer-events: auto; }
+
+  .modal-card {
+    background: rgba(20, 20, 22, .98);
+    border: 1px solid rgba(255, 100, 100, .3);
+    border-radius: 22px;
+    padding: 28px 24px;
+    text-align: center;
+    max-width: 320px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .7);
+    transform: scale(.9);
+    transition: transform .3s cubic-bezier(.65, 0, .25, 1.4);
+  }
+
+  .modal-overlay.active .modal-card { transform: scale(1); }
+
+  .modal-icon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    background: rgba(255, 82, 82, .15);
+    border: 1px solid rgba(255, 82, 82, .4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-icon svg { width: 30px; height: 30px; color: #ff6464; stroke: #ff6464; }
+
+  .modal-card h2 {
+    font-family: 'Manrope', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+
+  .modal-card p {
+    font-size: .85rem;
+    color: rgba(255, 255, 255, .7);
+    line-height: 1.5;
+    margin-bottom: 22px;
+  }
+
+  .modal-actions { display: flex; gap: 10px; }
+
+  .modal-btn {
+    flex: 1;
+    border: 0;
+    border-radius: 12px;
+    padding: 14px;
+    font-family: inherit;
+    font-size: .85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .2s ease;
+  }
+
+  .modal-btn.cancel {
+    background: rgba(255, 255, 255, .08);
+    color: rgba(255, 255, 255, .8);
+    border: 1px solid rgba(255, 255, 255, .15);
+  }
+
+  .modal-btn.confirm {
+    background: linear-gradient(145deg, #ff5252 0%, #c41e1e 100%);
+    color: #fff;
+    box-shadow: 0 8px 24px rgba(196, 30, 30, .4);
+  }
+
+  @media (max-width: 450px) {
+    body { padding: 0; }
+    .phone-frame { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="phone-frame">
+  <div class="bg-image"></div>
+
+  <div class="views">
+
+    <!-- VUE : ACCUEIL -->
+    <section class="view active" id="view-home">
+      <div class="status-bar">
+        <span>9:41</span>
+        <div class="status-bar-right">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none">
+            <rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/>
+            <rect x="4.5" y="5" width="3" height="7" rx="1" fill="currentColor"/>
+            <rect x="9" y="2" width="3" height="10" rx="1" fill="currentColor"/>
+            <rect x="13.5" y="0" width="3" height="12" rx="1" fill="currentColor" opacity="0.3"/>
+          </svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor">
+            <path d="M8 11.5a1.25 1.25 0 100-2.5 1.25 1.25 0 000 2.5zm-3.54-3.46a5 5 0 017.08 0l-.71.71a4 4 0 00-5.66 0l-.71-.71zm-2.12-2.12a8 8 0 0111.32 0l-.71.71a7 7 0 00-9.9 0l-.71-.71z"/>
+          </svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none">
+            <rect x="0.5" y="0.5" width="21" height="11" rx="2" stroke="currentColor" stroke-opacity="0.35"/>
+            <rect x="2" y="2" width="16" height="8" rx="1" fill="currentColor"/>
+            <path d="M23 4v4a2 2 0 000-4z" fill="currentColor" opacity="0.3"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="top-bar">
+        <div class="status-pill"><div class="status-dot"></div>Connecté</div>
+        <div class="account-btn" onclick="switchView('auth')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="home-hero">
+        <div class="hero-greeting">Bienvenue</div>
+        <h1 class="hero-title">Où allons‑nous ?</h1>
+        <p class="hero-subtitle">Explorez, connectez, découvrez</p>
+
+        <div class="search-wrapper">
+          <form class="search-bar" onsubmit="event.preventDefault(); const v = this.querySelector('input').value.trim(); if (v) { switchView('map'); document.getElementById('mapSearchInput').value = v; handleMapSearch(v); }">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" placeholder="Où allons-nous ?" aria-label="Rechercher un lieu">
+            <button type="submit">Rechercher</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- VUE : MAP -->
+    <section class="view map-view" id="view-map">
+      <div id="map"></div>
+
+      <div class="map-overlay-bar">
+        <form class="map-search" onsubmit="event.preventDefault(); handleMapSearch(this.querySelector('input').value);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="mapSearchInput" placeholder="Rechercher un lieu…" value="Antananarivo">
+          <button type="submit">Chercher</button>
+        </form>
+      </div>
+
+      <button class="locate-btn" onclick="locateUser()" aria-label="Ma position">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="3"/>
+          <circle cx="12" cy="12" r="8"/>
+          <line x1="12" y1="1" x2="12" y2="4"/>
+          <line x1="12" y1="20" x2="12" y2="23"/>
+          <line x1="1" y1="12" x2="4" y2="12"/>
+          <line x1="20" y1="12" x2="23" y2="12"/>
+        </svg>
+      </button>
+
+      <div class="bottom-sheet" id="bottomSheet">
+        <div class="sheet-handle" onclick="toggleSheet()"></div>
+        <div class="sheet-content">
+          <div class="sheet-header">
+            <div class="sheet-header-text">
+              <div class="sheet-eyebrow">Lieu recherché</div>
+              <div class="sheet-title" id="placeName">Antananarivo</div>
+              <div class="sheet-subtitle" id="placeMeta">6 lieux trouvés · Réseau actif</div>
+            </div>
+          </div>
+          <div class="result-list" id="resultList">
+            <div class="result-item active" onclick="focusLocation(-18.8792, 47.5079, 'Antananarivo Centre', this)">
+              <div class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+              <div class="info"><h3>Antananarivo Centre</h3><div class="meta"><strong>Hôpital</strong> · 2,3 km</div></div>
+            </div>
+            <div class="result-item" onclick="focusLocation(-18.91, 47.525, 'Analakely', this)">
+              <div class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+              <div class="info"><h3>Analakely</h3><div class="meta"><strong>Marché</strong> · 1,1 km</div></div>
+            </div>
+            <div class="result-item" onclick="focusLocation(-18.895, 47.52, 'Ambohipo', this)">
+              <div class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+              <div class="info"><h3>Ambohipo</h3><div class="meta"><strong>École</strong> · 3,7 km</div></div>
+            </div>
+            <div class="result-item" onclick="focusLocation(-18.865, 47.5, 'Itaosy', this)">
+              <div class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+              <div class="info"><h3>Itaosy</h3><div class="meta"><strong>Poste de santé</strong> · 5,2 km</div></div>
+            </div>
+            <div class="result-item" onclick="focusLocation(-18.92, 47.54, 'Anosy', this)">
+              <div class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+              <div class="info"><h3>Anosy</h3><div class="meta"><strong>Administration</strong> · 2,8 km</div></div>
+            </div>
+            <div class="result-item" onclick="focusLocation(-18.88, 47.53, 'Isoraka', this)">
+              <div class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+              <div class="info"><h3>Isoraka</h3><div class="meta"><strong>Hôpital</strong> · 1,9 km</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VUE : MESSAGES (avec carte urgence intégrée) -->
+    <section class="view" id="view-sms">
+      <div class="status-bar">
+        <span>9:41</span>
+        <div class="status-bar-right">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="9" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="12" rx="1" fill="currentColor" opacity="0.3"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 11.5a1.25 1.25 0 100-2.5 1.25 1.25 0 000 2.5zm-3.54-3.46a5 5 0 017.08 0l-.71.71a4 4 0 00-5.66 0l-.71-.71zm-2.12-2.12a8 8 0 0111.32 0l-.71.71a7 7 0 00-9.9 0l-.71-.71z"/></svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.5" y="0.5" width="21" height="11" rx="2" stroke="currentColor" stroke-opacity="0.35"/><rect x="2" y="2" width="16" height="8" rx="1" fill="currentColor"/><path d="M23 4v4a2 2 0 000-4z" fill="currentColor" opacity="0.3"/></svg>
+        </div>
+      </div>
+
+      <div class="top-bar">
+        <div class="status-pill"><div class="status-dot"></div>Connecté</div>
+        <div class="account-btn" onclick="switchView('auth')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="section-padding">
+        <div class="search-bar-simple">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="smsSearch" placeholder="Rechercher un contact ou un message…">
+        </div>
+      </div>
+
+      <div class="filters">
+        <button class="filter-btn active" data-filter="all" onclick="filterConversations(this)">Toutes</button>
+        <button class="filter-btn" data-filter="unread" onclick="filterConversations(this)">Non lues</button>
+        <button class="filter-btn" data-filter="archive" onclick="filterConversations(this)">Archives</button>
+      </div>
+
+      <div class="messages-list" id="messagesList">
+
+        <!-- CARTE URGENCE intégrée dans les messages -->
+        <div class="urgence-card" onclick="switchView('urgence')">
+          <div class="urgence-avatar">
+            <svg viewBox="0 0 24 24">
+              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </div>
+          <div class="conv-content">
+            <div class="conv-header">
+              <span class="conv-name">Urgence — SOS</span>
+              <span class="urgence-time">Toujours dispo</span>
+            </div>
+            <div class="conv-preview">Appuyez pour alerter les secours et vos proches</div>
+          </div>
+          <div class="urgence-pulse"></div>
+        </div>
+
+        <div class="conversation unread" data-status="unread">
+          <div class="avatar">DR</div>
+          <div class="conv-content"><div class="conv-header"><span class="conv-name">Dr Rakoto</span><span class="conv-time">9:32</span></div><div class="conv-preview">Les résultats de votre analyse sont prêts…</div></div>
+          <div class="unread-badge">2</div>
+        </div>
+        <div class="conversation unread" data-status="unread">
+          <div class="avatar">SA</div>
+          <div class="conv-content"><div class="conv-header"><span class="conv-name">Sarah Andria</span><span class="conv-time">8:15</span></div><div class="conv-preview">Tu es passé hier ? J'ai un colis pour toi.</div></div>
+          <div class="unread-badge">2</div>
+        </div>
+        <div class="conversation" data-status="read">
+          <div class="avatar">PN</div>
+          <div class="conv-content"><div class="conv-header"><span class="conv-name">Poste Nord</span><span class="conv-time">Hier</span></div><div class="conv-preview">Le colis a été livré. Merci pour votre confiance.</div></div>
+        </div>
+        <div class="conversation" data-status="read">
+          <div class="avatar">MC</div>
+          <div class="conv-content"><div class="conv-header"><span class="conv-name">Mme Claire</span><span class="conv-time">Hier</span></div><div class="conv-preview">Merci beaucoup pour votre aide hier soir !</div></div>
+        </div>
+        <div class="conversation" data-status="archive">
+          <div class="avatar">CE</div>
+          <div class="conv-content"><div class="conv-header"><span class="conv-name">Centre Éducatif</span><span class="conv-time">Lun.</span></div><div class="conv-preview">La réunion des parents est reportée à jeudi.</div></div>
+        </div>
+        <div class="conversation" data-status="archive">
+          <div class="avatar">RS</div>
+          <div class="conv-content"><div class="conv-header"><span class="conv-name">Relais Sud</span><span class="conv-time">Sam.</span></div><div class="conv-preview">Signal capté à Ambatondrazaka. Transmission OK.</div></div>
+        </div>
+      </div>
+
+      <button class="fab-new" onclick="console.log('Nouvelle conversation')" aria-label="Nouvelle conversation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </button>
+    </section>
+
+    <!-- VUE : URGENCE (conservée pour le SOS) -->
+    <section class="view" id="view-urgence">
+      <div class="status-bar">
+        <span>9:41</span>
+        <div class="status-bar-right">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="9" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="12" rx="1" fill="currentColor" opacity="0.3"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 11.5a1.25 1.25 0 100-2.5 1.25 1.25 0 000 2.5zm-3.54-3.46a5 5 0 017.08 0l-.71.71a4 4 0 00-5.66 0l-.71-.71zm-2.12-2.12a8 8 0 0111.32 0l-.71.71a7 7 0 00-9.9 0l-.71-.71z"/></svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.5" y="0.5" width="21" height="11" rx="2" stroke="currentColor" stroke-opacity="0.35"/><rect x="2" y="2" width="16" height="8" rx="1" fill="currentColor"/><path d="M23 4v4a2 2 0 000-4z" fill="currentColor" opacity="0.3"/></svg>
+        </div>
+      </div>
+
+      <div class="top-bar">
+        <div class="status-pill"><div class="status-dot"></div>Connecté</div>
+        <div class="account-btn" onclick="switchView('auth')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="urgence-header">
+        <div class="urgence-eyebrow"><span class="dot"></span>Mode urgence</div>
+        <h1>Besoin d'aide ?</h1>
+        <p>Appuyez sur le bouton SOS pour alerter immédiatement les secours et vos proches.</p>
+      </div>
+
+      <div class="sos-zone">
+        <div class="sos-wrapper">
+          <div class="sos-pulse p1"></div>
+          <div class="sos-pulse p2"></div>
+          <div class="sos-pulse p3"></div>
+          <button class="sos-btn" id="sosBtn">
+            SOS<span class="label">ALERTER</span>
+          </button>
+        </div>
+        <p class="sos-hint">Envoi prioritaire en <strong>moins de 1,2s</strong> vers les secours et vos contacts, même en zone blanche.</p>
+      </div>
+
+      <div class="quick-actions">
+        <button class="quick-btn" onclick="console.log('Appel Police')">
+          <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2L4 6v6c0 5 3.5 9.5 8 10 4.5-.5 8-5 8-10V6l-8-4z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <span class="label">Police</span>
+        </button>
+        <button class="quick-btn" onclick="console.log('Appel Médical')">
+          <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M2 12h20"/></svg></div>
+          <span class="label">Médical</span>
+        </button>
+        <button class="quick-btn" onclick="console.log('Appel Pompiers')">
+          <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 002.5 2.5z"/></svg></div>
+          <span class="label">Pompiers</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- VUE : PARAMÈTRES -->
+    <section class="view" id="view-settings">
+      <div class="status-bar">
+        <span>9:41</span>
+        <div class="status-bar-right">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="9" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="12" rx="1" fill="currentColor" opacity="0.3"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 11.5a1.25 1.25 0 100-2.5 1.25 1.25 0 000 2.5zm-3.54-3.46a5 5 0 017.08 0l-.71.71a4 4 0 00-5.66 0l-.71-.71zm-2.12-2.12a8 8 0 0111.32 0l-.71.71a7 7 0 00-9.9 0l-.71-.71z"/></svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.5" y="0.5" width="21" height="11" rx="2" stroke="currentColor" stroke-opacity="0.35"/><rect x="2" y="2" width="16" height="8" rx="1" fill="currentColor"/><path d="M23 4v4a2 2 0 000-4z" fill="currentColor" opacity="0.3"/></svg>
+        </div>
+      </div>
+
+      <div class="top-bar">
+        <div class="status-pill"><div class="status-dot"></div>Connecté</div>
+        <div class="account-btn" onclick="switchView('auth')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="settings-header">
+        <h1>Paramètres</h1>
+        <p>Personnalisez votre expérience Connectéo</p>
+      </div>
+
+      <div class="settings-scroll">
+        <div class="profile-card">
+          <div class="profile-avatar">RA</div>
+          <div class="profile-info">
+            <h3>Rakoto Andria</h3>
+            <div class="meta">rakoto.andria@connecteo.mg</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">Accessibilité</div>
+          <div class="section-group">
+            <div class="access-item selected" onclick="selectAccess(this)">
+              <div class="check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+              <div class="info"><h3>Standard</h3><div class="meta">Tactile & carte classique</div></div>
+            </div>
+            <div class="access-item" onclick="selectAccess(this)">
+              <div class="check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+              <div class="info"><h3>Muet</h3><div class="meta">Interface visuelle · Messages écrits</div></div>
+            </div>
+            <div class="access-item" onclick="selectAccess(this)">
+              <div class="check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+              <div class="info"><h3>Aveugle</h3><div class="meta">Interface vocale · Guidage audio</div></div>
+            </div>
+            <div class="access-item" onclick="selectAccess(this)">
+              <div class="check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+              <div class="info"><h3>Analphabète</h3><div class="meta">Pictogrammes · Audio au toucher</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">Notifications</div>
+          <div class="section-group">
+            <div class="settings-item">
+              <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg></div>
+              <div class="info"><h3>Alertes communautaires</h3><div class="meta">Météo, sanitaires, sécurité</div></div>
+              <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+            </div>
+            <div class="settings-item">
+              <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></div>
+              <div class="info"><h3>Nouveaux messages</h3><div class="meta">Notifications SMS et chat</div></div>
+              <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">Réseau</div>
+          <div class="section-group">
+            <div class="settings-item">
+              <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0114.08 0"/><path d="M1.42 9a16 16 0 0121.16 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></div>
+              <div class="info"><h3>Mode relais</h3><div class="meta">Partager la connexion avec les autres</div></div>
+              <label class="switch"><input type="checkbox"><span class="slider"></span></label>
+            </div>
+            <div class="settings-item">
+              <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/></svg></div>
+              <div class="info"><h3>Localisation</h3><div class="meta">Toujours active · Précision élevée</div></div>
+              <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="app-version">Connectéo v2.4.1 · © 2026</div>
+      </div>
+    </section>
+
+    <!-- VUE : AUTH -->
+    <section class="view auth-view" id="view-auth">
+      <div class="auth-scene"></div>
+
+      <div class="auth-container">
+        <div class="auth-card">
+          <div class="auth-logo">
+            <div class="auth-logo-mark"></div>
+            <div class="auth-logo-text">Connectéo</div>
+          </div>
+
+          <h2 class="auth-title" id="authTitle">Connexion</h2>
+          <p class="auth-subtitle" id="authSubtitle">Accédez à votre espace personnel</p>
+
+          <form class="auth-form" id="authForm" onsubmit="event.preventDefault(); handleAuth();">
+            <div class="auth-field">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+              <input type="text" id="authIdentifiant" placeholder="Identifiant ou email" required>
+            </div>
+
+            <div class="auth-field">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2"/>
+                <path d="M7 11V7a5 5 0 0110 0v4"/>
+              </svg>
+              <input type="password" id="authPassword" placeholder="Mot de passe" required>
+            </div>
+
+            <button type="submit" class="auth-btn" id="authBtn">Se connecter</button>
+          </form>
+
+          <p class="auth-error" id="authError">Identifiant ou mot de passe incorrect.</p>
+
+          <p class="auth-switch" id="authSwitch">
+            Pas encore de compte ?
+            <a onclick="setAuthMode('signup')">S'inscrire</a>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VUE : ADMIN -->
+    <section class="view admin-view" id="view-admin">
+      <div id="adminMap"></div>
+
+      <div class="admin-header">
+        <div class="admin-brand-pill">
+          <div class="mini-mark"></div>
+          <span class="mini-name">Connectéo</span>
+          <span class="mini-badge"><span class="dot"></span>Admin</span>
+        </div>
+
+        <button class="admin-logout-btn" onclick="adminLogout()" aria-label="Déconnexion">
+          <svg viewBox="0 0 24 24">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="admin-dashboard" id="adminDashboard">
+        <div class="admin-sheet-handle" onclick="toggleAdminSheet()"></div>
+
+        <div class="admin-dashboard-content">
+
+          <div class="admin-kpi-grid">
+            <div class="admin-kpi">
+              <div class="label">Nœuds actifs</div>
+              <div class="value">142</div>
+              <div class="delta up">▲ +12 aujourd'hui</div>
+            </div>
+            <div class="admin-kpi">
+              <div class="label">Utilisateurs</div>
+              <div class="value">1 847</div>
+              <div class="delta up">▲ +38 cette semaine</div>
+            </div>
+            <div class="admin-kpi">
+              <div class="label">Couverture</div>
+              <div class="value">78<span class="unit">%</span></div>
+              <div class="delta up">▲ +3% ce mois</div>
+            </div>
+            <div class="admin-kpi">
+              <div class="label">Zones blanches</div>
+              <div class="value">14</div>
+              <div class="delta down">▼ -2 cette semaine</div>
+            </div>
+          </div>
+
+          <div class="admin-section-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            Couverture par zone
+          </div>
+          <div class="admin-coverage-list">
+            <div class="admin-coverage-row">
+              <div class="admin-coverage-head"><span>Antananarivo</span><span class="pct">96%</span></div>
+              <div class="admin-coverage-bar"><div class="admin-coverage-bar-fill" style="width:96%"></div></div>
+            </div>
+            <div class="admin-coverage-row">
+              <div class="admin-coverage-head"><span>Toamasina</span><span class="pct">81%</span></div>
+              <div class="admin-coverage-bar"><div class="admin-coverage-bar-fill" style="width:81%"></div></div>
+            </div>
+            <div class="admin-coverage-row">
+              <div class="admin-coverage-head"><span>Antsirabe</span><span class="pct">72%</span></div>
+              <div class="admin-coverage-bar"><div class="admin-coverage-bar-fill" style="width:72%"></div></div>
+            </div>
+            <div class="admin-coverage-row">
+              <div class="admin-coverage-head"><span>Mahajanga</span><span class="pct">58%</span></div>
+              <div class="admin-coverage-bar"><div class="admin-coverage-bar-fill warning" style="width:58%"></div></div>
+            </div>
+            <div class="admin-coverage-row">
+              <div class="admin-coverage-head"><span>Toliara</span><span class="pct">34%</span></div>
+              <div class="admin-coverage-bar"><div class="admin-coverage-bar-fill danger" style="width:34%"></div></div>
+            </div>
+          </div>
+
+          <div class="admin-section-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Utilisateurs en ligne · <span id="adminOnlineCount" style="color:#7dd87d;">14</span>
+          </div>
+          <div class="admin-users-list" id="adminUsersList"></div>
+
+          <div class="admin-section-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Alertes actives
+          </div>
+          <div class="admin-alerts-list">
+            <div class="admin-alert-row">
+              <div class="a-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg></div>
+              <div class="a-info">
+                <div class="a-title">SOS reçu · Itaosy</div>
+                <div class="a-meta">Il y a 2 min · +261 34 12 345 67</div>
+              </div>
+            </div>
+            <div class="admin-alert-row warning">
+              <div class="a-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg></div>
+              <div class="a-info">
+                <div class="a-title">Nœud hors ligne · Toliara</div>
+                <div class="a-meta">Il y a 8 min · Relais Sud-04</div>
+              </div>
+            </div>
+            <div class="admin-alert-row warning">
+              <div class="a-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg></div>
+              <div class="a-info">
+                <div class="a-title">Batterie faible · Poste Nord</div>
+                <div class="a-meta">Il y a 15 min · 12% restant</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="user-popup" id="userPopup">
+        <div class="up-header">
+          <div class="up-avatar" id="popAvatar">?</div>
+          <div>
+            <div class="up-name" id="popName">Utilisateur</div>
+            <div class="up-id" id="popId">ID-0000</div>
+          </div>
+        </div>
+        <div class="up-rows">
+          <div class="up-row"><span class="label">Zone</span><span class="value" id="popZone">-</span></div>
+          <div class="up-row"><span class="label">Statut réseau</span><span class="value good" id="popStatus">Actif</span></div>
+          <div class="up-row"><span class="label">Vitesse</span><span class="value" id="popSpeed">-</span></div>
+          <div class="up-row"><span class="label">Nœud connecté</span><span class="value" id="popNode">-</span></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- BOTTOM NAV — Map ajouté, Urgence retiré -->
+  <nav class="bottom-nav" id="bottomNav">
+    <button class="nav-item active" data-view="home" onclick="switchView('home')">
+      <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
+        <polyline points="9,22 9,12 15,12 15,22"/>
+      </svg>
+      <span>Accueil</span>
+    </button>
+
+    <button class="nav-item" data-view="map" onclick="switchView('map')">
+      <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/>
+        <line x1="8" y1="2" x2="8" y2="18"/>
+        <line x1="16" y1="6" x2="16" y2="22"/>
+      </svg>
+      <span>Map</span>
+    </button>
+
+    <button class="nav-item" data-view="sms" onclick="switchView('sms')">
+      <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+      </svg>
+      <span>Message</span>
+    </button>
+
+    <button class="nav-item" data-view="settings" onclick="switchView('settings')">
+      <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+      </svg>
+      <span>Paramètre</span>
+    </button>
+
+    <button class="nav-item admin-tab" id="adminTabBtn" data-view="admin" onclick="switchView('admin')">
+      <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+      </svg>
+      <span>Admin</span>
+    </button>
+  </nav>
+
+  <!-- Modale SOS -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal-card">
+      <div class="modal-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/>
+          <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+      </div>
+      <h2>Confirmer l'alerte ?</h2>
+      <p>Un signal SOS sera envoyé immédiatement aux secours et à vos contacts d'urgence.</p>
+      <div class="modal-actions">
+        <button class="modal-btn cancel" onclick="closeModal()">Annuler</button>
+        <button class="modal-btn confirm" onclick="confirmSOS()">Envoyer SOS</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ═══════════════════════════════════════
+  // ÉTAT GLOBAL
+  // ═══════════════════════════════════════
+  let isAdmin = false;
+
+  // ═══════════════════════════════════════
+  // NAVIGATION (avec protection admin)
+  // ═══════════════════════════════════════
+  let mapInitialized = false;
+  let leafletMap = null;
+  let currentMarker = null;
+
+  function switchView(viewName) {
+    if (viewName === 'admin' && !isAdmin) {
+      viewName = 'home';
+    }
+
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + viewName).classList.add('active');
+
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    const navBtn = document.querySelector(`.nav-item[data-view="${viewName}"]`);
+    if (navBtn) navBtn.classList.add('active');
+
+    if (viewName === 'map' && !mapInitialized) {
+      setTimeout(initMap, 150);
+    }
+    if (viewName === 'map' && leafletMap) {
+      setTimeout(() => leafletMap.invalidateSize(), 200);
+    }
+
+    if (viewName === 'admin') {
+      initAdminMapIfNeeded();
+      setTimeout(() => {
+        if (adminMap) adminMap.invalidateSize();
+      }, 150);
+    }
+  }
+
+  // ═══════════════════════════════════════
+  // CARTE PUBLIQUE
+  // ═══════════════════════════════════════
+  function initMap() {
+    if (mapInitialized) return;
+    mapInitialized = true;
+
+    leafletMap = L.map('map', {
+      zoomControl: false,
+      attributionControl: false
+    }).setView([-18.8792, 47.5079], 12);
+
+    L.maplibreGL({
+      style: 'https://tiles.openfreemap.org/styles/liberty'
+    }).addTo(leafletMap);
+
+    const pinIcon = L.divIcon({
+      html: `
+        <div style="position:relative;width:40px;height:52px;">
+          <div style="position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);width:50px;height:50px;border-radius:50%;background:rgba(214,201,143,.3);animation:pulsePin 2s infinite;"></div>
+          <svg width="40" height="52" viewBox="0 0 24 32" fill="none" style="position:relative;z-index:2;filter:drop-shadow(0 8px 16px rgba(0,0,0,.5));">
+            <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12z" fill="#e7dfc9"/>
+            <circle cx="12" cy="12" r="4.5" fill="#111114"/>
+          </svg>
+        </div>
+        <style>
+          @keyframes pulsePin {
+            0%   { transform: translateX(-50%) scale(.4); opacity: .8; }
+            100% { transform: translateX(-50%) scale(1.8); opacity: 0; }
+          }
+        </style>
+      `,
+      iconSize: [40, 52],
+      iconAnchor: [20, 52]
+    });
+
+    currentMarker = L.marker([-18.8792, 47.5079], { icon: pinIcon }).addTo(leafletMap);
+  }
+
+  function focusLocation(lat, lng, name, el) {
+    if (!leafletMap) return;
+    document.querySelectorAll('.result-item').forEach(i => i.classList.remove('active'));
+    if (el) el.classList.add('active');
+    document.getElementById('placeName').textContent = name;
+    leafletMap.flyTo([lat, lng], 14, { duration: 1.2 });
+    if (currentMarker) currentMarker.setLatLng([lat, lng]);
+  }
+
+  function locateUser() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(pos => {
+      const { latitude, longitude } = pos.coords;
+      if (leafletMap) leafletMap.flyTo([latitude, longitude], 15, { duration: 1.2 });
+      if (currentMarker) currentMarker.setLatLng([latitude, longitude]);
+      document.getElementById('placeName').textContent = 'Ma position';
+      document.getElementById('placeMeta').textContent = 'Vous êtes ici';
+    }, () => alert('Impossible de récupérer votre position.'));
+  }
+
+  async function handleMapSearch(query) {
+    if (!query || !query.trim()) return;
+    const q = query.trim();
+    document.getElementById('placeName').textContent = q;
+    document.getElementById('placeMeta').textContent = 'Recherche…';
+
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=6`,
+        { headers: { 'Accept-Language': 'fr' } }
+      );
+      const data = await res.json();
+      if (!data.length) {
+        document.getElementById('placeMeta').textContent = 'Aucun résultat';
+        return;
+      }
+      const first = data[0];
+      leafletMap.flyTo([parseFloat(first.lat), parseFloat(first.lon)], 12, { duration: 1.2 });
+      currentMarker.setLatLng([parseFloat(first.lat), parseFloat(first.lon)]);
+
+      const list = document.getElementById('resultList');
+      list.innerHTML = '';
+      document.getElementById('placeMeta').textContent = `${data.length} lieux trouvés`;
+
+      data.forEach((place, i) => {
+        const name = place.display_name.split(',')[0];
+        const ctx = place.display_name.split(',').slice(1, 3).join(', ').trim();
+        const lat = parseFloat(place.lat);
+        const lng = parseFloat(place.lon);
+
+        const el = document.createElement('div');
+        el.className = 'result-item' + (i === 0 ? ' active' : '');
+        el.innerHTML = `
+          <div class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+          <div class="info"><h3>${name}</h3><div class="meta">${ctx}</div></div>
+        `;
+        el.onclick = () => {
+          document.querySelectorAll('.result-item').forEach(r => r.classList.remove('active'));
+          el.classList.add('active');
+          document.getElementById('placeName').textContent = name;
+          leafletMap.flyTo([lat, lng], 14, { duration: 1.2 });
+          currentMarker.setLatLng([lat, lng]);
+        };
+        list.appendChild(el);
+      });
+    } catch (err) {
+      console.error(err);
+      document.getElementById('placeMeta').textContent = 'Erreur de recherche';
+    }
+  }
+
+  // ═══════════════════════════════════════
+  // BOTTOM SHEET MAP
+  // ═══════════════════════════════════════
+  const sheet = document.getElementById('bottomSheet');
+  function toggleSheet() { sheet.classList.toggle('expanded'); }
+
+  // ═══════════════════════════════════════
+  // SMS
+  // ═══════════════════════════════════════
+  function filterConversations(btn) {
+    const filter = btn.dataset.filter;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    document.querySelectorAll('.conversation').forEach(conv => {
+      const status = conv.dataset.status;
+      if (filter === 'all') conv.style.display = 'flex';
+      else if (filter === 'unread') conv.style.display = status === 'unread' ? 'flex' : 'none';
+      else if (filter === 'archive') conv.style.display = status === 'archive' ? 'flex' : 'none';
+    });
+
+    // La carte urgence reste toujours visible
+    const urgenceCard = document.querySelector('.urgence-card');
+    if (urgenceCard) urgenceCard.style.display = 'flex';
+  }
+
+  document.getElementById('smsSearch').addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase().trim();
+    document.querySelectorAll('.conversation').forEach(conv => {
+      const name = conv.querySelector('.conv-name').textContent.toLowerCase();
+      const preview = conv.querySelector('.conv-preview').textContent.toLowerCase();
+      conv.style.display = (!q || name.includes(q) || preview.includes(q)) ? 'flex' : 'none';
+    });
+    // La carte urgence reste toujours visible
+    const urgenceCard = document.querySelector('.urgence-card');
+    if (urgenceCard) urgenceCard.style.display = 'flex';
+  });
+
+  // ═══════════════════════════════════════
+  // SOS
+  // ═══════════════════════════════════════
+  document.getElementById('sosBtn').addEventListener('click', () => {
+    document.getElementById('modalOverlay').classList.add('active');
+  });
+
+  function closeModal() {
+    document.getElementById('modalOverlay').classList.remove('active');
+  }
+
+  function confirmSOS() {
+    closeModal();
+    const btn = document.getElementById('sosBtn');
+    btn.innerHTML = '✓<span class="label">ENVOYÉ</span>';
+    btn.style.background = 'linear-gradient(145deg, #4caf50 0%, #2e7d32 100%)';
+    setTimeout(() => {
+      btn.innerHTML = 'SOS<span class="label">ALERTER</span>';
+      btn.style.background = '';
+    }, 3000);
+  }
+
+  // ═══════════════════════════════════════
+  // PARAMÈTRES
+  // ═══════════════════════════════════════
+  function selectAccess(el) {
+    document.querySelectorAll('.access-item').forEach(i => i.classList.remove('selected'));
+    el.classList.add('selected');
+  }
+
+  // ═══════════════════════════════════════
+  // AUTH
+  // ═══════════════════════════════════════
+  let authMode = 'login';
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    const title = document.getElementById('authTitle');
+    const subtitle = document.getElementById('authSubtitle');
+    const btn = document.getElementById('authBtn');
+    const switchTxt = document.getElementById('authSwitch');
+    const error = document.getElementById('authError');
+    error.classList.remove('show');
+
+    if (mode === 'login') {
+      title.textContent = 'Connexion';
+      subtitle.textContent = 'Accédez à votre espace personnel';
+      btn.textContent = 'Se connecter';
+      switchTxt.innerHTML = `Pas encore de compte ? <a onclick="setAuthMode('signup')">S'inscrire</a>`;
+    } else {
+      title.textContent = 'Inscription';
+      subtitle.textContent = 'Créez votre compte Connectéo';
+      btn.textContent = "S'inscrire";
+      switchTxt.innerHTML = `Déjà un compte ? <a onclick="setAuthMode('login')">Se connecter</a>`;
+    }
+  }
+
+  function handleAuth() {
+    const identifiant = document.getElementById('authIdentifiant').value.trim();
+    const password = document.getElementById('authPassword').value.trim();
+    const error = document.getElementById('authError');
+
+    if (!identifiant || !password) return;
+
+    if (identifiant === 'admin' && password === '123') {
+      error.classList.remove('show');
+      document.getElementById('authForm').reset();
+
+      isAdmin = true;
+      document.getElementById('adminTabBtn').classList.add('visible');
+
+      switchView('admin');
+      return;
+    }
+
+    error.classList.remove('show');
+    setTimeout(() => {
+      document.getElementById('authForm').reset();
+      switchView('home');
+    }, 300);
+  }
+
+  function adminLogout() {
+    isAdmin = false;
+    document.getElementById('adminTabBtn').classList.remove('visible');
+    switchView('home');
+  }
+
+  // ═══════════════════════════════════════
+  // ADMIN : MONITORING
+  // ═══════════════════════════════════════
+  let adminMap = null;
+  let adminInitialized = false;
+  const adminUsers = [];
+  const userMarkers = [];
+
+  const firstNames = ['Rakoto', 'Rabe', 'Andry', 'Soa', 'Hery', 'Tiana', 'Naina', 'Miora', 'Faly', 'Hanta', 'Toky', 'Vero', 'Njaka', 'Lova', 'Mamy', 'Rivo'];
+  const lastNames = ['Andria', 'Rasoanaivo', 'Rakotomalala', 'Randria', 'Razafy', 'Ramanana', 'Rasolofo', 'Ratsimba', 'Andrianjaka', 'Ranaivo'];
+  const zones = ['Antananarivo', 'Analakely', 'Ambohipo', 'Itaosy', 'Anosy', 'Isoraka', 'Ambohidratrimo', 'Andoharanofotsy'];
+  const nodes = ['Relais Nord-01', 'Relais Nord-02', 'Relais Sud-04', 'Relais Est-03', 'Relais Ouest-05', 'Borne Centre-01', 'Borne Centre-02', 'Borne Marché-01'];
+
+  function generateUsers(count) {
+    const users = [];
+    for (let i = 0; i < count; i++) {
+      const fn = firstNames[Math.floor(Math.random() * firstNames.length)];
+      const ln = lastNames[Math.floor(Math.random() * lastNames.length)];
+      const initials = (fn[0] + ln[0]).toUpperCase();
+      const statusRand = Math.random();
+      let status = 'online';
+      if (statusRand > 0.8) status = 'warning';
+      else if (statusRand > 0.95) status = 'danger';
+
+      users.push({
+        id: 'CT-' + String(Math.floor(Math.random() * 9999)).padStart(4, '0'),
+        name: fn + ' ' + ln,
+        initials: initials,
+        zone: zones[Math.floor(Math.random() * zones.length)],
+        status: status,
+        speed: (Math.random() * 8 + 1).toFixed(1) + ' km/h',
+        node: nodes[Math.floor(Math.random() * nodes.length)],
+        lat: -18.8792 + (Math.random() - 0.5) * 0.15,
+        lng: 47.5079 + (Math.random() - 0.5) * 0.15,
+        targetLat: -18.8792 + (Math.random() - 0.5) * 0.15,
+        targetLng: 47.5079 + (Math.random() - 0.5) * 0.15      });
+    }
+    return users;
+  }
+
+  function initAdminMapIfNeeded() {
+    if (adminInitialized) return;
+    adminInitialized = true;
+
+    adminMap = L.map('adminMap', { zoomControl: false, attributionControl: false }).setView([-18.8792, 47.5079], 12);
+    L.maplibreGL({ style: 'https://tiles.openfreemap.org/styles/liberty' }).addTo(adminMap);
+
+    const users = generateUsers(14);
+    adminUsers.push(...users);
+
+    users.forEach((user, idx) => {
+      const dotClass = user.status === 'online' ? '' : user.status === 'warning' ? 'warning' : 'danger';
+      const icon = L.divIcon({
+        html: `<div class="user-dot ${dotClass}" data-user-idx="${idx}"></div>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 7],
+        className: ''
+      });
+
+      const marker = L.marker([user.lat, user.lng], { icon: icon }).addTo(adminMap);
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        showUserPopup(user, e.containerPoint);
+      });
+      userMarkers.push(marker);
+    });
+
+    renderAdminUsersList();
+
+    setInterval(() => {
+      adminUsers.forEach((user, idx) => {
+        if (Math.random() < 0.05) {
+          user.targetLat = -18.8792 + (Math.random() - 0.5) * 0.2;
+          user.targetLng = 47.5079 + (Math.random() - 0.5) * 0.2;
+        }
+        user.lat += (user.targetLat - user.lat) * 0.015;
+        user.lng += (user.targetLng - user.lng) * 0.015;
+        if (userMarkers[idx]) userMarkers[idx].setLatLng([user.lat, user.lng]);
+      });
+    }, 200);
+
+    adminMap.on('click', () => {
+      document.getElementById('userPopup').classList.remove('show');
+    });
+  }
+
+  function renderAdminUsersList() {
+    const list = document.getElementById('adminUsersList');
+    list.innerHTML = '';
+    adminUsers.forEach((user, idx) => {
+      const row = document.createElement('div');
+      row.className = 'admin-user-row';
+      row.innerHTML = `
+        <div class="u-avatar">${user.initials}</div>
+        <div class="u-info">
+          <div class="u-name">${user.name}</div>
+          <div class="u-meta">${user.zone} · ${user.node}</div>
+        </div>
+        <div class="u-status ${user.status}"></div>
+      `;
+      row.addEventListener('click', () => {
+        adminMap.flyTo([user.lat, user.lng], 14, { duration: 1 });
+        setTimeout(() => {
+          const point = adminMap.latLngToContainerPoint([user.lat, user.lng]);
+          showUserPopup(user, point);
+        }, 1100);
+      });
+      list.appendChild(row);
+    });
+
+    const onlineCount = adminUsers.filter(u => u.status === 'online').length;
+    document.getElementById('adminOnlineCount').textContent = onlineCount;
+  }
+
+  function showUserPopup(user, containerPoint) {
+    const popup = document.getElementById('userPopup');
+    document.getElementById('popAvatar').textContent = user.initials;
+    document.getElementById('popName').textContent = user.name;
+    document.getElementById('popId').textContent = user.id;
+    document.getElementById('popZone').textContent = user.zone;
+    document.getElementById('popSpeed').textContent = user.speed;
+    document.getElementById('popNode').textContent = user.node;
+
+    const statusEl = document.getElementById('popStatus');
+    if (user.status === 'online') {
+      statusEl.textContent = 'Actif';
+      statusEl.className = 'value good';
+    } else if (user.status === 'warning') {
+      statusEl.textContent = 'Signal faible';
+      statusEl.className = 'value warn';
+    } else {
+      statusEl.textContent = 'Hors ligne';
+      statusEl.className = 'value bad';
+    }
+
+    popup.style.left = containerPoint.x + 'px';
+    popup.style.top = containerPoint.y + 'px';
+    popup.classList.add('show');
+  }
+
+  function toggleAdminSheet() {
+    document.getElementById('adminDashboard').classList.toggle('expanded');
+  }
+</script>
+
+</body>
+</html>
